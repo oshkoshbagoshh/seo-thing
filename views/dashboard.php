@@ -1,6 +1,6 @@
 <h2 class="text-2xl font-semibold mb-6"> Your Websites & SEO Audits</h2>
 
-<a href="?=page=audit" class="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 mb-6 inline-block">
+<a href="?page=audit" class="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 mb-6 inline-block">
     Run New SEO Audit
 </a>
 

@@ -1,4 +1,10 @@
 <?php
+// Secure session cookie flags
+ini_set('session.cookie_httponly', '1');
+ini_set('session.use_strict_mode', '1');
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    ini_set('session.cookie_secure', '1');
+}
 session_start();
 require __DIR__ . '/../app/db.php';
 require __DIR__ . '/../app/functions.php';
@@ -10,6 +16,12 @@ ob_start();
 switch ($page) {
     case 'register':
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!validate_csrf()) {
+                http_response_code(400);
+                $error = "Invalid request token.";
+                include __DIR__ . '/../views/register.php';
+                break;
+            }
             $email = filter_var(trim($_POST['email']), FILTER_VALIDATE_EMAIL);
             $password = $_POST['password'] ?? '';
             if (!$email || strlen($password) < 6) {
@@ -27,6 +39,7 @@ switch ($page) {
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare("INSERT INTO users (email, password_hash) VALUES (?, ?)");
             $stmt->execute([$email, $passwordHash]);
+            flash('success', 'Registration successful. Please login.');
             header('Location: ?page=login');
             exit;
         } else {
@@ -36,6 +49,12 @@ switch ($page) {
 
     case 'login':
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!validate_csrf()) {
+                http_response_code(400);
+                $error = "Invalid request token.";
+                include __DIR__ . '/../views/login.php';
+                break;
+            }
             $email = filter_var(trim($_POST['email']), FILTER_VALIDATE_EMAIL);
             $password = $_POST['password'] ?? '';
             if (!$email || !$password) {
@@ -43,15 +62,31 @@ switch ($page) {
                 include __DIR__ . '/../views/login.php';
                 break;
             }
+            // Brute-force protection: limit 5 failed attempts per 10 minutes per email
+            $now = time();
+            $attempts = $_SESSION['login_attempts'][$email] ?? [];
+            // keep only last 10 minutes
+            $attempts = array_filter($attempts, function($ts) use ($now) { return ($now - $ts) < 600; });
+            if (count($attempts) >= 5) {
+                $error = "Too many login attempts. Please try again later.";
+                include __DIR__ . '/../views/login.php';
+                break;
+            }
             $stmt = $pdo->prepare("SELECT id, password_hash FROM users WHERE email = ?");
             $stmt->execute([$email]);
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!$user || !password_verify($password, $user['password_hash'])) {
+                $attempts[] = $now;
+                $_SESSION['login_attempts'][$email] = $attempts;
                 $error = "Invalid email or password.";
                 include __DIR__ . '/../views/login.php';
                 break;
             }
+            // success
             $_SESSION['user_id'] = $user['id'];
+            $_SESSION['login_attempts'][$email] = []; // reset on success
+            session_regenerate_id(true);
+            flash('success', 'Welcome back!');
             header('Location: ?page=dashboard');
             exit;
         } else {
@@ -60,7 +95,9 @@ switch ($page) {
         break;
 
     case 'logout':
-        session_destroy();
+        unset($_SESSION['user_id']);
+        session_regenerate_id(true);
+        flash('success', 'You have been logged out.');
         header('Location: ?page=login');
         exit;
         break;
@@ -88,12 +125,30 @@ switch ($page) {
             exit;
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['url'])) {
-            $url = filter_var(trim($_POST['url']), FILTER_VALIDATE_URL);
-            if ($url === false) {
-                $error = "Invalid URL.";
+            if (!validate_csrf()) {
+                http_response_code(400);
+                $error = "Invalid request token.";
                 include __DIR__ . '/../views/audit_form.php';
                 break;
             }
+            $rawUrl = trim($_POST['url']);
+            if (!isValidHttpUrl($rawUrl)) {
+                $error = "Please enter a valid http(s) URL.";
+                include __DIR__ . '/../views/audit_form.php';
+                break;
+            }
+            $url = $rawUrl;
+            // Rate limiting: max 5 audits per 10 minutes per session
+            $now = time();
+            $times = $_SESSION['audit_times'] ?? [];
+            $times = array_filter($times, function($ts) use ($now) { return ($now - $ts) < 600; });
+            if (count($times) >= 5) {
+                $error = "Rate limit exceeded. Please wait before running more audits.";
+                include __DIR__ . '/../views/audit_form.php';
+                break;
+            }
+            $times[] = $now;
+            $_SESSION['audit_times'] = $times;
             // Save website if not exists
             $stmt = $pdo->prepare("SELECT id FROM websites WHERE url = ? AND user_id = ?");
             $stmt->execute([$url, currentUserId()]);

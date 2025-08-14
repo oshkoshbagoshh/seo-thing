@@ -1,0 +1,85 @@
+# Core Functionality
+- [ ] Add password reset functionality (forgot password)
+- [ ] Add email verification after registration
+- [ ] Add user profile page (change password, update email)
+- [x] Implement CSRF protection on all forms
+- [x] Validate URLs more robustly before audit
+- [x] Add rate limiting to SEO audits per user
+
+# SEO Audit Enhancements
+- [ ] Check for robots.txt and sitemap.xml presence
+- [ ] Detect and report on broken links (internal/external)
+- [ ] Check for missing or duplicate meta tags (title, description)
+- [ ] Analyze image alt attributes and sizes
+- [ ] Check for mobile-friendliness (viewport meta, responsive design)
+- [ ] Analyze page speed with external API (e.g., Google PageSpeed Insights)
+- [ ] Add more audit types (accessibility, performance, security)
+
+# User Experience
+- [x] Add flash messages for success/error notifications
+- [ ] Paginate dashboard if many websites/audits
+- [ ] Allow users to delete websites and audits
+- [ ] Improve frontend styling (custom Tailwind config, dark mode)
+- [ ] Add loading indicators during audits
+
+# Security
+- [ ] Use prepared statements everywhere (double-check)
+- [x] Implement secure session handling (regenerate ID, set cookie flags)
+- [ ] Sanitize all user input/output (XSS prevention)
+- [x] Add brute-force protection to login
+
+# Admin Features
+- [ ] Create an admin panel for managing users and audits
+- [ ] Add audit logs for admin actions
+
+# Testing & DevOps
+- [ ] Write PHPUnit tests for core functions (registration, login, audit)
+- [ ] Add Docker support for local development
+- [ ] Set up CI/CD pipeline (GitHub Actions or GitLab CI)
+- [ ] Add database migration scripts
+
+# Documentation
+- [ ] Write a detailed README with setup instructions
+- [ ] Add API documentation if you expose endpoints
+
+# Nice to Have
+- [ ] Integrate email notifications (audit results, registration, password reset)
+- [ ] Allow users to export audit reports as PDF
+- [ ] Add OAuth/social login (Google, GitHub)
+- [ ] Multi-language support (i18n)
+
+# REST API Core
+- [ ] Create /api directory for API controllers
+- [ ] Implement API routing (e.g., using index.php or a router script)
+- [ ] Add authentication (token-based, e.g., JWT or personal access tokens)
+- [ ] Create endpoints for:
+    - [ ] User registration: POST /api/register
+    - [ ] User login: POST /api/login
+    - [ ] Password reset: POST /api/password-reset
+    - [ ] Get current user info: GET /api/user
+    - [ ] CRUD for websites: GET/POST/PUT/DELETE /api/websites
+    - [ ] CRUD for audits: GET/POST/DELETE /api/audits
+    - [ ] Run SEO audit: POST /api/audits/run
+
+# API Responses & Validation
+- [ ] Ensure all responses are JSON (application/json)
+- [ ] Standardize error/success response format
+- [ ] Validate all incoming data (URLs, email, etc.)
+
+# Security
+- [ ] Protect endpoints with authentication middleware
+- [ ] Rate-limit audit endpoint to prevent abuse
+- [ ] Sanitize all inputs and outputs
+
+# Documentation
+- [ ] Document API endpoints using OpenAPI/Swagger or markdown
+- [ ] Add example requests/responses to README
+
+# Testing
+- [ ] Write PHPUnit tests for API endpoints
+- [ ] Add integration tests for authentication and audit workflows
+
+# Nice to Have
+- [ ] Version the API (e.g., /api/v1/)
+- [ ] Add CORS support for cross-origin requests
+- [ ] Allow API consumers to export audit results as JSON or PDF

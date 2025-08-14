@@ -25,4 +25,15 @@
         </nav>
     </div>
 </header>
+<?php $flashes = get_flashes(); if (!empty($flashes)): ?>
+    <div class="max-w-5xl mx-auto p-4">
+        <?php foreach ($flashes as $type => $messages): ?>
+            <?php foreach ($messages as $msg): ?>
+                <div class="mb-3 p-3 rounded <?php echo $type === 'success' ? 'bg-green-100 text-green-700' : ($type === 'error' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'); ?>">
+                    <?= e($msg) ?>
+                </div>
+            <?php endforeach; ?>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 <main class="max-w-5xl mx-auto p-6">
