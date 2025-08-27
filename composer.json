@@ -35,7 +35,10 @@
 
   },
   "scripts": {
-    "test": "phpunit --bootstrap vendor/autoload.php tests"
+    "test": "phpunit --bootstrap vendor/autoload.php tests",
+    "cs-sniff": "vendor/bin/phpcs",
+    "cs-fix": "vendor/bin/phpcbf",
+    "zzmisc": "php -a"
   },
   "minimum-stability": "stable",
   "license": "MIT"

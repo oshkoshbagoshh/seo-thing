@@ -101,3 +101,235 @@ DELETE /api/websites/{id} — Delete website
 GET /api/audits — List audits for a website
 POST /api/audits/run — Run SEO audit on a website
 DELETE /api/audits/{id} — Delete audit
+
+
+================
+
+TODO:
+
+- set up PHPMailer/Symfony Mailer
+- curl
+- phpdebug bar
+- monolog (set up logs file)
+- MCP server
+- handling data , csv ,etc.
+- TODO: base64 encode for generating API keys, handle throttling, etc.
+- TODO: postman / Insomnia collection with all of route endpoints , HTTP ,etc.
+- Redis queue / cache
+- frontend assets
+- phpstan
+- rectorphp
+- CI/CD
+- workflows
+- github actions
+- TODO: connect to hostinger mysql / FTP for file storage as well (klutchproducts.com)
+
+================
+
+**Phase 1 — MVP (4–6 weeks)**
+* Free single-page audit (email gate), admin tokens, basic metrics & explanations, 2-decimal rounding & seconds conversion, DB schemas, minimal dashboard with report view, percentiles (global) using initial baseline from early audits, Square integration (single website), entitlements gating for Basic, monthly PDF.
+
+
+seo-platform/
+├── docker/
+│   ├── nginx/
+│   │   └── default.conf
+│   ├── php/
+│   │   ├── Dockerfile
+│   │   └── php.ini
+│   └── mysql/
+│       └── init.sql
+├── public/                           # Document Root
+│   ├── index.php                     # Landing page
+│   ├── dashboard.php                 # Main dashboard
+│   ├── api/                          # AJAX API endpoints
+│   │   ├── audit.php                 # Single page audit
+│   │   ├── crawl.php                 # Site crawl
+│   │   ├── subscription.php          # Square webhooks
+│   │   ├── metrics.php               # Get metrics data
+│   │   └── reports.php               # Generate/download reports
+│   ├── assets/
+│   │   ├── css/
+│   │   │   └── app.css               # Custom styles + Tailwind
+│   │   ├── js/
+│   │   │   ├── app.js                # Main application JS
+│   │   │   ├── components/
+│   │   │   │   ├── audit-form.js
+│   │   │   │   ├── dashboard.js
+│   │   │   │   ├── metrics-card.js
+│   │   │   │   └── subscription.js
+│   │   │   └── utils/
+│   │   │       ├── ajax.js
+│   │   │       └── validation.js
+│   │   └── images/
+│   └── uploads/                      # Generated reports
+├── src/                              # PHP Classes & Logic
+│   ├── Config/
+│   │   ├── Database.php
+│   │   └── Config.php
+│   ├── Models/
+│   │   ├── User.php
+│   │   ├── Website.php
+│   │   ├── Audit.php
+│   │   ├── Metric.php
+│   │   └── Subscription.php
+│   ├── Services/
+│   │   ├── AuditEngine.php
+│   │   ├── CrawlEngine.php
+│   │   ├── PercentileService.php
+│   │   ├── EntitlementService.php
+│   │   └── ReportGenerator.php
+│   ├── Utils/
+│   │   ├── Response.php
+│   │   ├── Validation.php
+│   │   └── Security.php
+│   └── Jobs/
+│       └── QueueProcessor.php
+├── templates/                        # PHP Templates
+│   ├── layout.php
+│   ├── dashboard.php
+│   ├── audit-form.php
+│   └── components/
+│       ├── metric-card.php
+│       └── subscription-widget.php
+├── database/
+│   ├── schema.sql
+│   └── seeds.sql
+├── docker-compose.yml
+├── .env
+└── composer.json
+
+
+-- database/schema.sql
+CREATE DATABASE IF NOT EXISTS seo_platform;
+USE seo_platform;
+
+-- Users table
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  is_verified BOOLEAN DEFAULT FALSE,
+  marketing_opt_in BOOLEAN DEFAULT FALSE,
+  INDEX idx_email (email)
+);
+
+-- Websites table
+CREATE TABLE websites (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  domain VARCHAR(255) NOT NULL,
+  display_name VARCHAR(255) NOT NULL,
+  status ENUM('active', 'paused', 'archived') DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_user_id (user_id),
+  INDEX idx_domain (domain)
+);
+
+-- Subscriptions table
+CREATE TABLE subscriptions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  website_id INT NOT NULL,
+  plan ENUM('free', 'basic', 'pro', 'enterprise') DEFAULT 'free',
+  provider VARCHAR(50) DEFAULT 'square',
+  provider_sub_id VARCHAR(255) NULL,
+  status ENUM('active', 'past_due', 'canceled', 'incomplete') DEFAULT 'active',
+  current_period_end TIMESTAMP NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE CASCADE,
+  INDEX idx_website_id (website_id),
+  INDEX idx_provider_sub_id (provider_sub_id)
+);
+
+-- Entitlements table (materialized from plan features)
+CREATE TABLE entitlements (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  website_id INT NOT NULL,
+  feature_key VARCHAR(100) NOT NULL,
+  value JSON NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_website_feature (website_id, feature_key)
+);
+
+-- Audits table
+CREATE TABLE audits (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  website_id INT NULL,
+  url TEXT NOT NULL,
+  audit_type ENUM('single_page', 'site_crawl', 'template_sample') NOT NULL,
+  started_at TIMESTAMP NULL,
+  finished_at TIMESTAMP NULL,
+  status ENUM('pending', 'running', 'completed', 'failed') DEFAULT 'pending',
+  engine_version VARCHAR(50) NOT NULL DEFAULT '1.0',
+  cohort_key VARCHAR(100) NULL,
+  metadata JSON NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE CASCADE,
+  INDEX idx_website_status (website_id, status),
+  INDEX idx_audit_type_created (audit_type, created_at)
+);
+
+-- Metrics table
+CREATE TABLE metrics (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  audit_id INT NOT NULL,
+  url TEXT NOT NULL,
+  metric_key VARCHAR(100) NOT NULL,
+  value_numeric DECIMAL(10,4) NULL,
+  unit VARCHAR(20) NULL,
+  score_component TINYINT UNSIGNED NOT NULL,
+  details_json JSON NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (audit_id) REFERENCES audits(id) ON DELETE CASCADE,
+  INDEX idx_audit_metric (audit_id, metric_key),
+  INDEX idx_metric_value (metric_key, value_numeric)
+);
+
+-- Percentile stats table
+CREATE TABLE percentile_stats (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  metric_key VARCHAR(100) NOT NULL,
+  cohort_key VARCHAR(100) NULL,
+  p1 DECIMAL(10,4) NOT NULL,
+  p5 DECIMAL(10,4) NOT NULL,
+  p10 DECIMAL(10,4) NOT NULL,
+  p25 DECIMAL(10,4) NOT NULL,
+  p40 DECIMAL(10,4) NOT NULL,
+  p50 DECIMAL(10,4) NOT NULL,
+  p60 DECIMAL(10,4) NOT NULL,
+  p75 DECIMAL(10,4) NOT NULL,
+  p90 DECIMAL(10,4) NOT NULL,
+  p95 DECIMAL(10,4) NOT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY unique_metric_cohort (metric_key, cohort_key)
+);
+
+-- Events table (for audit trail)
+CREATE TABLE events (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  type VARCHAR(100) NOT NULL,
+  payload JSON NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_type_created (type, created_at)
+);
+
+-- Reports table
+CREATE TABLE reports (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  website_id INT NOT NULL,
+  audit_id INT NOT NULL,
+  report_type ENUM('pdf', 'csv') NOT NULL,
+  file_path VARCHAR(500) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (website_id) REFERENCES websites(id) ON DELETE CASCADE,
+  FOREIGN KEY (audit_id) REFERENCES audits(id) ON DELETE CASCADE,
+  INDEX idx_website_created (website_id, created_at)
+);

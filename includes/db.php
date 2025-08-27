@@ -1,25 +1,36 @@
 <?php
 
+// Database helper for establishing a single mysqli connection
+// No queries are executed on include; use db() to get the connection.
+require_once __DIR__ . '/config.php';
 
-require_once 'config.php';
+/**
+ * Get a shared mysqli connection.
+ * Throws RuntimeException on failure.
+ * @return mysqli
+ */
+function db(): mysqli
+{
+    static $conn = null;
+    if ($conn instanceof mysqli) {
+        return $conn;
+    }
 
-$host="127.0.0.1";
-$port=3306;
-$socket="";
-$user="root";
-$password="";
-$dbname="seothing_db";
+    $host = defined('DB_HOST') ? DB_HOST : '127.0.0.1';
+    $port = (int)(defined('DB_PORT') ? DB_PORT : 3306);
+    $user = defined('DB_USER') ? DB_USER : 'root';
+    $pass = defined('DB_PASS') ? DB_PASS : '';
+    $name = defined('DB_NAME') ? DB_NAME : '';
 
-$con = new mysqli($host, $user, $password, $dbname, $port, $socket)
-or die('Could not connect to the database server' . mysqli_connect_error());
+    $conn = @new mysqli($host, $user, $pass, $name, $port);
+    if ($conn->connect_errno) {
+        throw new RuntimeException('Database connection failed: ' . $conn->connect_error);
+    }
 
-//$con->close();
+    if (defined('CHARSET') && !@$conn->set_charset(CHARSET)) {
+        // Fallback to utf8mb4 if provided charset fails
+        @$conn->set_charset('utf8mb4');
+    }
 
-$result = $con->query("SELECT * FROM users");
-
-if ($result === false) {
-    die('Query error:' . $con->error);
+    return $conn;
 }
-
-// Fetch all rows as associative array
-$rows = $result->fetch_all(MYSQLI_ASSOC);

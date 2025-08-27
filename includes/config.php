@@ -6,12 +6,13 @@
  */
 
 // Load environment if present
-$autoload = __DIR__ . '/vendor/autoload.php';
+$projectRoot = dirname(__DIR__);
+$autoload = $projectRoot . '/vendor/autoload.php';
 if (file_exists($autoload)) {
     require_once $autoload;
     if (class_exists(\Dotenv\Dotenv::class)) {
         // Load from project root
-        $dotenv = \Dotenv\Dotenv::createImmutable(__DIR__);
+        $dotenv = \Dotenv\Dotenv::createImmutable($projectRoot);
         $dotenv->safeLoad();
     }
 }
