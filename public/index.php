@@ -35,7 +35,7 @@ if (str_starts_with($uri, '/api')) {
             header('Retry-After: 30');
             header('Content-Type: application/json');
             http_response_code(429);
-            echo json_encode(['error' => 'Too Many Requests']);
+            echo json_encode(['error' => 'Too Many Requests'], JSON_THROW_ON_ERROR);
             exit;
         }
     } catch (Throwable $e) {
@@ -52,19 +52,24 @@ try {
         'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
     ]);
 } catch (Throwable $e) {
-    // ignore
+    // TODO: ignore
 }
 
 switch ($uri) {
     case '/health':
         header('Content-Type: application/json');
-        echo json_encode(['status' => 'ok'], JSON_THROW_ON_ERROR);
+        try {
+            echo json_encode(['status' => 'ok'], JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            // TODO: ignore
+
+        }
         break;
     case '/api/register':
         try {
             ensureMethod('POST');
             $data = readJsonBody();
-            $email = trim(strtolower((string)($data['email'] ?? '')));
+            $email = strtolower(trim((string)($data['email'] ?? '')));
             $password = (string)($data['password'] ?? '');
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 json(['error' => 'Invalid email'], 422);
@@ -88,13 +93,14 @@ switch ($uri) {
             json(['id' => $stmt->insert_id, 'email' => $email], 201);
         } catch (Throwable $e) {
             json(['error' => 'Server error'], 500);
+        } catch (JsonException $e) {
         }
         break;
     case '/api/login':
         try {
             ensureMethod('POST');
             $data = readJsonBody();
-            $email = trim(strtolower((string)($data['email'] ?? '')));
+            $email = strtolower(trim((string)($data['email'] ?? '')));
             $password = (string)($data['password'] ?? '');
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 json(['error' => 'Invalid credentials'], 401);
@@ -134,7 +140,7 @@ switch ($uri) {
             $userId = requireAuth();
             try {
                 $conn = db();
-                $stmt = $conn->prepare("SELECT id, url, created_at FROM websites WHERE user_id = ? ORDER BY id DESC");
+                $stmt = $conn->prepare("SELECT id, domain, display_name, created_at FROM websites WHERE user_id = ? ORDER BY id DESC");
                 if (!$stmt) { json(['error'=>'Server error'],500); }
                 $stmt->bind_param('i', $userId);
                 $stmt->execute();
@@ -153,14 +159,16 @@ switch ($uri) {
                 if (!validateUrl($url)) {
                     json(['error' => 'Invalid URL'], 422);
                 }
+                $domain = parse_url($url, PHP_URL_HOST) ?: $url;
+                $display = $domain;
                 $conn = db();
-                $stmt = $conn->prepare("INSERT INTO websites (user_id, url) VALUES (?, ?)");
+                $stmt = $conn->prepare("INSERT INTO websites (user_id, domain, display_name) VALUES (?, ?, ?)");
                 if (!$stmt) { json(['error'=>'Server error'],500); }
-                $stmt->bind_param('is', $userId, $url);
+                $stmt->bind_param('iss', $userId, $domain, $display);
                 if (!$stmt->execute()) {
                     json(['error' => 'DB error'], 500);
                 }
-                json(['id' => $stmt->insert_id, 'url' => $url], 201);
+                json(['id' => $stmt->insert_id, 'domain' => $domain, 'display_name' => $display], 201);
             } catch (Throwable $e) {
                 json(['error'=>'Server error'],500);
             }
@@ -168,7 +176,7 @@ switch ($uri) {
             $userId = requireAuth();
             try {
                 $conn = db();
-                $stmt = $conn->prepare("SELECT id, url, created_at FROM websites WHERE user_id = ? ORDER BY id DESC");
+                $stmt = $conn->prepare("SELECT id, domain, display_name, created_at FROM websites WHERE user_id = ? ORDER BY id DESC");
                 if (!$stmt) { json(['error'=>'Server error'],500); }
                 $stmt->bind_param('i', $userId);
                 $stmt->execute();
@@ -176,10 +184,10 @@ switch ($uri) {
                 $rows = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
                 $csvRows = [];
                 foreach ($rows as $r) {
-                    $csvRows[] = [$r['id'], $r['url'], $r['created_at']];
+                    $csvRows[] = [$r['id'], $r['domain'], $r['display_name'], $r['created_at']];
                 }
                 $file = dirname(__DIR__) . '/public/uploads/websites_' . $userId . '.csv';
-                \App\Services\CsvService::write($file, $csvRows, ['ID','URL','Created At']);
+                \App\Services\CsvService::write($file, $csvRows, ['ID','Domain','Display Name','Created At']);
                 header('Content-Type: text/csv');
                 header('Content-Disposition: attachment; filename="websites.csv"');
                 readfile($file);
