@@ -144,7 +144,7 @@ APP_URL=http://localhost:8000
 
 ## Roadmap
 
-See [`todo.txt`](docs/todo.txt) for planned features and improvements.
+See [`todo.txt`](zzAJ/docs/todo.txt) for planned features and improvements.
 
 ---
 
