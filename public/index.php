@@ -24,6 +24,36 @@ $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 session_start();
 
+// Basic rate limiting for API routes
+if (str_starts_with($uri, '/api')) {
+    $limit = (int)(getenv('RATE_LIMIT_PER_MIN') ?: 120);
+    $window = 60;
+    try {
+        $limiter = new \App\Middleware\RateLimiter($limit, $window);
+        $key = \App\Middleware\RateLimiter::clientKey();
+        if (!$limiter->allow($key)) {
+            header('Retry-After: 30');
+            header('Content-Type: application/json');
+            http_response_code(429);
+            echo json_encode(['error' => 'Too Many Requests']);
+            exit;
+        }
+    } catch (Throwable $e) {
+        // ignore limiting failure
+    }
+}
+
+// Log basic request
+try {
+    $logger = \App\Services\LoggerFactory::getLogger();
+    $logger->info('HTTP request', [
+        'uri' => $uri,
+        'method' => $_SERVER['REQUEST_METHOD'] ?? 'GET',
+        'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
+    ]);
+} catch (Throwable $e) {
+    // ignore
+}
 
 switch ($uri) {
     case '/health':
@@ -131,6 +161,29 @@ switch ($uri) {
                     json(['error' => 'DB error'], 500);
                 }
                 json(['id' => $stmt->insert_id, 'url' => $url], 201);
+            } catch (Throwable $e) {
+                json(['error'=>'Server error'],500);
+            }
+        } elseif (strcasecmp($_SERVER['REQUEST_METHOD'] ?? 'GET', 'GET') === 0 && isset($_GET['export']) && $_GET['export'] === 'csv') {
+            $userId = requireAuth();
+            try {
+                $conn = db();
+                $stmt = $conn->prepare("SELECT id, url, created_at FROM websites WHERE user_id = ? ORDER BY id DESC");
+                if (!$stmt) { json(['error'=>'Server error'],500); }
+                $stmt->bind_param('i', $userId);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                $rows = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+                $csvRows = [];
+                foreach ($rows as $r) {
+                    $csvRows[] = [$r['id'], $r['url'], $r['created_at']];
+                }
+                $file = dirname(__DIR__) . '/public/uploads/websites_' . $userId . '.csv';
+                \App\Services\CsvService::write($file, $csvRows, ['ID','URL','Created At']);
+                header('Content-Type: text/csv');
+                header('Content-Disposition: attachment; filename="websites.csv"');
+                readfile($file);
+                exit;
             } catch (Throwable $e) {
                 json(['error'=>'Server error'],500);
             }
@@ -298,6 +351,14 @@ if (str_starts_with($uri, '/api')) {
     }
 
     // =====================================
+
+    // Admin: Generate API key (dev/use only)
+    if ($uri === '/api/admin/generate-key') {
+        ensureMethod('POST');
+        requireCsrf();
+        $key = \App\Services\SecurityService::generateApiKey();
+        json(['api_key' => $key]);
+    }
 
 
     // #bookmark

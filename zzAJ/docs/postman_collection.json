@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "SEO Thing API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {"method": "GET", "url": "{{baseUrl}}/health"}
+    },
+    {
+      "name": "CSRF Seed",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/csrf"}
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [{"key":"X-CSRF-TOKEN","value":"{{csrf}}"},{"key":"Content-Type","value":"application/json"}],
+        "url": "{{baseUrl}}/api/register",
+        "body": {"mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}"}
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{"key":"Content-Type","value":"application/json"}],
+        "url": "{{baseUrl}}/api/login",
+        "body": {"mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}"}
+      }
+    },
+    {
+      "name": "Websites List",
+      "request": {"method": "GET", "url": "{{baseUrl}}/api/websites"}
+    },
+    {
+      "name": "Websites Create",
+      "request": {
+        "method": "POST",
+        "header": [{"key":"Content-Type","value":"application/json"}],
+        "url": "{{baseUrl}}/api/websites",
+        "body": {"mode": "raw", "raw": "{\n  \"url\": \"https://example.com\"\n}"}
+      }
+    }
+  ],
+  "variable": [
+    {"key":"baseUrl","value":"http://localhost:8000"},
+    {"key":"csrf","value":""}
+  ]
+}
