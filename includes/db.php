@@ -11,7 +11,7 @@ $password="";
 $dbname="seothing_db";
 
 $con = new mysqli($host, $user, $password, $dbname, $port, $socket)
-or die ('Could not connect to the database server' . mysqli_connect_error());
+or die('Could not connect to the database server' . mysqli_connect_error());
 
 //$con->close();
 
@@ -23,8 +23,3 @@ if ($result === false) {
 
 // Fetch all rows as associative array
 $rows = $result->fetch_all(MYSQLI_ASSOC);
-
-
-
-
-

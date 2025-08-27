@@ -2,26 +2,27 @@
 
 namespace App\Models;
 
-class Model
-{
-
-    // private, public, protected, etc.
-
-
-    public function fooBar(): string
-    {
-
-        return 'Exist and you will be needed confidently.';
-    }
-
-
-    // getters, setters
-
-    // data
-
-
-
-}
-
-
-
+//class Base Model
+//{
+//
+//    // private, public, protected, etc.
+//protected $data;
+//
+//    public function getData($data) {
+//        return $this->$data;
+//
+//
+//
+//    }
+//
+//    public function setData($data)
+//    {
+//        $this->$data = $data * $data;
+//    }
+//
+//
+//    // getters, setters
+//
+//    // data
+//
+//}

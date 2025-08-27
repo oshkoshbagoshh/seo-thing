@@ -12,18 +12,36 @@ if (!headers_sent()) {
 require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/../includes/config.php';
 
-// Basic Router placeholder
+// --------- Simple API Router and Helpers
+
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
-switch ($uri) {
-    case '/health':
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 'ok']);
-        break;
-    default:
-        // Example: render a simple page or hand off to your app
-        echo '<h1>SEO Thing</h1><p>App is up. Build your routing here</p>';
-        break;
+//var_dump($uri);
+
+session_start();
+
+
+//switch ($uri) {
+//    case '/health':
+//        header('Content-Type: application/json');
+//        echo json_encode(['status' => 'ok']);
+//        break;
+//    default:
+//        // Example: render a simple page or hand off to your app
+//        echo '<h1>SEO Thing</h1><p>App is up. Build your routing here</p>';
+//        break;
+//
+//}
+
+
+function json(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+    exit;
+
 
 }
+

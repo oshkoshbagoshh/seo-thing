@@ -5,55 +5,69 @@ function isLoggedIn(): bool
     return isset($_SESSION['user_id']);
 }
 
-function currentUserId() {
+function currentUserId()
+{
     return $_SESSION['user_id'] ?? null;
 }
 
 // Escape helper for output
-function e($value): string {
+function e($value): string
+{
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 // ---------- CSRF ----------
-function csrf_token(): string {
+function csrf_token(): string
+{
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
     return $_SESSION['csrf_token'];
 }
 
-function csrf_field(): string {
+function csrf_field(): string
+{
     $token = csrf_token();
     return '<input type="hidden" name="_token" value="' . e($token) . '">';
 }
 
-function validate_csrf(): bool {
+function validate_csrf(): bool
+{
     $token = $_POST['_token'] ?? '';
     return is_string($token) && hash_equals($_SESSION['csrf_token'] ?? '', $token);
 }
 
 // ---------- Flash Messages ----------
-function flash(string $type, string $message): void {
+function flash(string $type, string $message): void
+{
     $_SESSION['flashes'][$type][] = $message;
 }
 
-function get_flashes(): array {
+function get_flashes(): array
+{
     $flashes = $_SESSION['flashes'] ?? [];
     unset($_SESSION['flashes']);
     return $flashes;
 }
 
 // ---------- Validation ----------
-function isValidHttpUrl(string $url): bool {
+function isValidHttpUrl(string $url): bool
+{
     $url = trim($url);
     if (!filter_var($url, FILTER_VALIDATE_URL)) {
         return false;
     }
     $parts = parse_url($url);
-    if (!$parts) return false;
+    if (!$parts) {
+        return false;
+    }
     $scheme = strtolower($parts['scheme'] ?? '');
-    if (!in_array($scheme, ['http', 'https'], true)) return false;
-    if (empty($parts['host'])) return false;
+    if (!in_array($scheme, ['http', 'https'], true)) {
+        return false;
+    }
+    if (empty($parts['host'])) {
+        return false;
+    }
     return true;
 }
 
