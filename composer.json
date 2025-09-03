@@ -16,7 +16,8 @@
     "league/tactician": "@stable",
     "league/event": "@stable",
     "dompdf/dompdf": "@stable",
-    "symfony/console": "^7.3"
+    "symfony/console": "^7.3",
+    "twig/twig": "^3.21"
   },
   "autoload": {
     "psr-4": {
@@ -36,7 +37,8 @@
     "test": "phpunit --bootstrap vendor/autoload.php tests",
     "cs-sniff": "vendor/bin/phpcs",
     "cs-fix": "vendor/bin/phpcbf",
-    "zzmisc": "php -a"
+    "zzmisc": "php -a",
+    "serve": "php -S localhost:8000 -t public"
   },
   "minimum-stability": "stable",
   "license": "MIT"
